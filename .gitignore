@@ -9,7 +9,8 @@ credentials.txt
 client_secret*.json
 token.json
 
-recommendations*.json
+recommendations*.jsonl
+playlist_info.jsonl
 
 __pycache__/
 *.py[cod]

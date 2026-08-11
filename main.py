@@ -29,7 +29,7 @@ def main():
 
     # Save playlist track information locally to restore later in case of any account issues (no garantiee)
     """
-    store_path = "Lieblingslieder_save10.08.2026.jsonl"      # Replace with the desired path to store the track information
+    store_path = playlist_info.jsonl"      # Replace with the desired path to store the track information
     if not track_names:
             print(f"No tracks found in playlist '{playlist_name}'. Nothing to save.")
             return

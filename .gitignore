@@ -10,7 +10,9 @@ client_secret*.json
 token.json
 
 recommendations*.jsonl
+recommendations*.json
 playlist_info.jsonl
+*.bak
 
 __pycache__/
 *.py[cod]

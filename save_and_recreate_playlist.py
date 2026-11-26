@@ -2,6 +2,8 @@ import json
 import time
 import spotipy
 
+from fetch_playlist_info import _find_playlist_id
+
 
 def save_tracks(path, track_names, artist_names, track_ids):
     with open(path, 'w', encoding='utf-8') as f:
@@ -54,8 +56,17 @@ def recreate_playlist(sp, playlist_name, track_names, artist_names, track_ids):
         candidates.append((name, artist, track_id))
 
 
-    # create playlist
-    new_playlist = sp._post("me/playlists", payload={"name": playlist_name, "public": False})
+    if not candidates:
+        print("There are no tracks to add. No playlist was created.")
+        return None, missing_names, missing_artists
+
+    # create playlist, but never a second one with the same name (e.g. when the code is run twice)
+    if _find_playlist_id(sp, playlist_name):
+        print(f"A playlist called '{playlist_name}' already exists. Nothing was created, choose another name "
+              f"or rename/delete the existing playlist first.")
+        return None, [], []
+
+    new_playlist =sp._post("me/playlists", payload={"name": playlist_name, "public": False})
     new_playlist_id = new_playlist['id']
 
 

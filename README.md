@@ -19,16 +19,18 @@ rebuild the playlist from that file at any point.
 
 | File | Contents |
 | --- | --- |
-| `main.py` | Entry point. Holds the flags and the three code blocks you switch between |
+| `main.py` | Entry point. Holds the flags and one code block per feature that you switch between |
 | `initialize_spotify_api.py` | Loads credentials and returns an authenticated Spotify client |
-| `get_track_info_from_playlist.py` | Finds a playlist by name and pages through its tracks |
-| `save_playlist_info_locally.py` | Writes and reads the JSONL file, and recreates a playlist from it |
+| `fetch_playlist_info.py` | Finds a playlist by name and pages through its tracks |
+| `save_and_recreate_playlist.py` | Writes and reads the JSONL file, and recreates a playlist from it |
+| `find_similar_tracks.py` | Work in progress: recommends similar tracks via Last.fm (see below) |
+| `get_song_genre.py` | Asks for a song and prints its main genre(s) (see below) |
   
 <br><br>
   
 ## Requirements
 
-- `pip install spotipy python-dotenv`
+- `pip install spotipy python-dotenv` (plus `pylast` for `find_similar_tracks.py`)
 - A Spotify account with an **active Premium subscription** (the Web API requires this from the
   app owner since the February 2026 changes)
 
@@ -53,6 +55,8 @@ Create a file called `credentials.env` somewhere outside the repository, for exa
 SPOTIPY_CLIENT_ID=your_client_id_here
 SPOTIPY_CLIENT_SECRET=your_client_secret_here
 SPOTIPY_REDIRECT_URI=http://127.0.0.1:8888/callback
+# only needed for find_similar_tracks.py
+LASTFM_API_KEY=your_lastfm_api_key_here
 ```
 
 Never commit or share this file and the contents. If it ever lands in a commit, rotate the client secret in the dashboard.
@@ -76,44 +80,70 @@ re-authorise.
 
 ## Usage
 
-Everything is driven from `main.py`. The three blocks are wrapped in triple quotes — remove the
-quotes around the block you want to run.
+Everything is driven from `main.py`. It holds one code block per feature. The fetch block runs by
+default and the others are wrapped in triple quotes. Remove the quotes around a block to run it, and
+put quotes around the blocks you don't want to run.
 
-**Flags at the top of the file:**
+| Block | What it does | Needs |
+| --- | --- | --- |
+| Fetch | Reads the tracks of `playlist_name` | — |
+| Save | Saves the fetched tracks to `store_path` | the fetch block |
+| Load | Loads a saved file without using the API | — |
+| Recreate | Loads `storage_path` and creates `new_playlist_title` from it | — |
+| Genre | Prints the main genre(s) of `song` | `LASTFM_API_KEY` |
 
-```python
-only_first_n_tracks = 10   # None fetches everything
-newest_first = False       # For fetching tracks in a playlist, True starts from the newly added tracks instead of going top to bottom
-```
+Use `"Lieblingslieder"` or `"Liked Songs"` as `playlist_name` to read your saved tracks, or the
+name of one of your playlists. If several of your playlists have that name, the first one is used
+and a warning is printed.
 
-`newest_first` has no effect on Liked Songs, which Spotify already returns newest-first.
-
-**Fetch tracks from a playlist:**
-
-```python
-playlist_name = "Lieblingslieder"
-track_names, artist_names, track_ids = get_tracks_artists_and_ids_from_playlist(
-    sp, playlist_name, only_first_n_tracks, newest_first)
-```
-
-Use `"Lieblingslieder"` or `"Liked Songs"` as the name to read your saved tracks or the name of on of your playlists
-
-**Save them:**
+**Optional flags:**
 
 ```python
-save_tracks("playlist_info.jsonl", track_names, artist_names, track_ids)
+only_first_n_tracks = None   # a number fetches only the first n tracks, None fetches everything
+newest_first = False         # True returns playlist tracks newest-added first instead of top to bottom
 ```
 
-**Recreate a playlist from a saved file:**
+`newest_first` assumes newly added tracks are at the bottom of the playlist (Spotify's default). It
+has no effect on Liked Songs, which Spotify already returns newest-first.
 
-```python
-track_names, artist_names, track_ids = load_tracks("playlist_info.jsonl")
-new_playlist_id, missing_names, missing_artists = recreate_playlist(
-    sp, "test Playlist", track_names, artist_names, track_ids)
-```
+**Typical runs:**
 
-Tracks that no longer exist on Spotify are printed at the end and returned in
-`missing_names` / `missing_artists`.
+- *Back up a playlist:* fetch block + save block
+- *Restore it:* only the recreate block (put quotes around the fetch block)
+- *Look up a genre:* only the genre block
+
+When `only_first_n_tracks` is set, an existing file at `store_path` is not overwritten, so a short
+test run can't replace a full backup.
+
+The recreate block refuses to run if a playlist called `new_playlist_title` already exists, so
+running it twice does not create duplicates. Tracks that no longer exist on Spotify are printed at
+the end and returned in `missing_names` / `missing_artists`.
+
+## Similar-track recommendations (work in progress)
+
+`find_similar_tracks.py` reads a playlist and takes the first `seed_count` tracks. For each one it asks
+Last.fm for `similar_per_track` similar tracks that are not already in the playlist. The results
+and their Last.fm match score are saved to `recommendations_pylast50.json`. Run it directly:
+`python find_similar_tracks.py`. It needs `LASTFM_API_KEY` in `credentials.env` (get one at
+<https://www.last.fm/api/account/create>).
+
+## Song genres
+
+Either use the genre block in `main.py` for one song, or run `python get_song_genre.py` and type
+songs one after another, ideally with the artist (e.g. `Robbery Juice WRLD`). It prints the main
+genre and up to two more. In `get_song_genre.py`, press Enter on an empty line to stop.
+
+Spotify has no genres per song, so the script:
+
+1. uses Spotify search to find the exact song and its main artist
+2. takes the song's most used Last.fm tags and filters out non-genres (e.g. "seen live", years, the
+   artist's name) and tags only a few listeners added
+3. falls back to the artist's Last.fm tags, then to Spotify's artist genres (Spotify may leave these
+   empty for apps in Development Mode)
+
+From other code use `get_song_genres(sp, network, "song text")`. It returns
+`(track_name, artist_name, genres)` with the main genre first. Like the recommendations script, it
+needs `LASTFM_API_KEY`.
 
 ## Notes and limitations, read before using the code
 

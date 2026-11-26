@@ -18,7 +18,7 @@ def initialize():
     auth_manager = SpotifyOAuth(
         client_id=os.environ.get("SPOTIPY_CLIENT_ID"),
         client_secret=os.environ.get("SPOTIPY_CLIENT_SECRET"),
-        redirect_uri=os.environ.get("SPOTIPY_REDIRECT_URI", "http://localhost:8888/callback"),
+        redirect_uri=os.environ.get("SPOTIPY_REDIRECT_URI", "http://127.0.0.1:8888/callback"),
         scope=SCOPE,
         cache_path=r"C:\Programmieren_lokal\credentials\.cache",
         open_browser=True,
